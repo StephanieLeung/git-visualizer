@@ -1,5 +1,5 @@
 import { GitBranchIcon, GitCommitIcon, HistoryIcon } from '@primer/octicons-react'
-import type { MouseEvent, Ref } from 'react'
+import type { KeyboardEvent, MouseEvent, Ref } from 'react'
 import type { GitRef } from '../../services/gitHistory'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
@@ -54,6 +54,19 @@ interface CommitCardProps {
   onReset?: () => void
 }
 
+// Up/Down move focus between the card's controls, the way they move between the graph's rows.
+// Left/Right are left alone, so they still move the caret in a text field.
+function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  const controls = Array.from(
+    event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)')
+  )
+  const index = controls.findIndex((control) => control === document.activeElement)
+  if (index === -1) return
+  event.preventDefault()
+  controls[index + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+}
+
 // GitHub-style card for HEAD, branch tips, and the commits HEAD's branch can be reset to; it
 // appears on hover and stays when its row is clicked
 export function CommitCard({
@@ -89,6 +102,7 @@ export function CommitCard({
       onMouseLeave={closing ? undefined : onMouseLeave}
       onPointerDown={closing ? undefined : onPin}
       onFocus={closing ? undefined : onPin}
+      onKeyDown={closing ? undefined : moveFocus}
       onAnimationEnd={(event) => {
         if (closing && event.target === event.currentTarget) onClosed?.()
       }}
