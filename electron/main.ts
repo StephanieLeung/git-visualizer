@@ -24,7 +24,8 @@ function windowBackground(): string {
 
 function createWindow() {
   const win = new BrowserWindow({
-    icon: path.join(process.env.VITE_PUBLIC, 'electron-vite.svg'),
+    // Taskbar and window icon; installers take theirs from build/ (electron-builder's default)
+    icon: path.join(process.env.VITE_PUBLIC, 'icon.png'),
     // GitHub Desktop's default window size (desktop/desktop, app/src/main-process/app-window.ts)
     width: 960,
     height: 660,
