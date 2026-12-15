@@ -11,7 +11,7 @@ import {
 import { useCommitGraph } from '../../hooks/useCommitGraph'
 import { useGitActions, type ResetMode } from '../../hooks/useGitActions'
 import { LANE_WIDTH, ROW_HEIGHT, type LayoutNode } from '../../services/dagLayout'
-import { checkoutTarget, type CheckoutTarget } from '../../services/gitHistory'
+import { checkoutTargets, type CheckoutTarget } from '../../services/gitHistory'
 import { cn } from '../ui/utils'
 import {
   CARD_WIDTH,
@@ -120,13 +120,15 @@ function GraphSkeleton() {
 // HEAD, branch tips and the commits in the current branch's history are interactive: hover for a
 // card, click the row to pin it open. HEAD's card holds the git actions; a tip's switches to the
 // branch (as does double-clicking its row); a commit in HEAD's history can reset the branch to it.
+// In any card, clicking another branch's pill switches to that branch.
 export function DAGGraph() {
   const layout = useCommitGraph()
   const actions = useGitActions()
   const [hoveredHash, setHoveredHash] = useState<string | null>(null)
   // Commit whose card was clicked open; it stays until you click elsewhere or press Escape
   const [pinnedHash, setPinnedHash] = useState<string | null>(null)
-  const [checkingOut, setCheckingOut] = useState<string | null>(null)
+  // The commit and pill (GitRef.name) being checked out
+  const [checkingOut, setCheckingOut] = useState<{ hash: string; ref: string } | null>(null)
   // Commit the reset dialog is asking about; null while it's closed
   const [resetTarget, setResetTarget] = useState<{ hash: string; message: string } | null>(null)
   // A pinned card wins; otherwise whichever clickable row (or its card) is under the pointer
@@ -171,7 +173,10 @@ export function DAGGraph() {
   useEffect(() => {
     if (!pinnedHash || !focusCardOnPin.current) return
     focusCardOnPin.current = false
-    cardRef.current?.querySelector<HTMLElement>('input, button:not(:disabled)')?.focus()
+    // Past the branch pills, to the card's main control: Switch, Summary or Reset
+    cardRef.current
+      ?.querySelector<HTMLElement>('input, button:not(:disabled):not([data-ref-pill])')
+      ?.focus()
   }, [pinnedHash])
 
   const nodesByHash = useMemo(
@@ -179,15 +184,14 @@ export function DAGGraph() {
     [layout]
   )
 
-  // What clicking each commit would check out (null for HEAD and commits without branches)
+  // The branches on each commit you can switch to, best first (see checkoutTargets); empty for
+  // commits with none
   const targets = useMemo(() => {
     const nodes = layout?.nodes ?? []
     const localBranches = new Set(
       nodes.flatMap((n) => n.refs.filter((r) => r.kind === 'local').map((r) => r.name))
     )
-    return new Map<string, CheckoutTarget | null>(
-      nodes.map((n) => [n.hash, n.isHead ? null : checkoutTarget(n, localBranches)])
-    )
+    return new Map(nodes.map((n) => [n.hash, checkoutTargets(n, localBranches)]))
   }, [layout])
 
   // Commits the current branch can be reset to: everything in its history below HEAD (merged-in
@@ -220,10 +224,17 @@ export function DAGGraph() {
     )
   }
 
+  // What Switch and a double-click on a tip row check out: the commit's first target, as
+  // [pill name, target]
+  const defaultTarget = (hash: string): [string, CheckoutTarget] | undefined => {
+    const [first] = targets.get(hash) ?? []
+    return first
+  }
+
   // What a row's card is, or null for a row that isn't clickable (a commit outside HEAD's history)
   const cardKind = (node: LayoutNode): CardKind | null => {
     if (node.isHead) return 'head'
-    if (targets.get(node.hash)) return 'tip'
+    if (defaultTarget(node.hash)) return 'tip'
     return resetTargets.has(node.hash) ? 'commit' : null
   }
   const isInteractive = (node: LayoutNode) => cardKind(node) !== null
@@ -274,12 +285,13 @@ export function DAGGraph() {
     setPinnedHash(hash)
   }
 
-  // A tip card's Switch button, or a double-click on its row. The card closes once the checkout
-  // succeeds; on failure it stays, behind the error dialog.
-  const switchTo = async (node: LayoutNode) => {
-    const target = targets.get(node.hash)
-    if (!target || checkingOut) return
-    setCheckingOut(node.hash)
+  // A branch pill in a card, or (for the commit's first target) a tip card's Switch button or a
+  // double-click on its row. The card closes once the checkout succeeds; on failure it stays,
+  // behind the error dialog.
+  const switchTo = async (node: LayoutNode, ref = defaultTarget(node.hash)?.[0]) => {
+    const target = ref === undefined ? undefined : targets.get(node.hash)?.get(ref)
+    if (ref === undefined || !target || checkingOut) return
+    setCheckingOut({ hash: node.hash, ref })
     const result = await actions.checkout(target)
     setCheckingOut(null)
     if (result.ok) closeCard()
@@ -299,7 +311,7 @@ export function DAGGraph() {
       case 'head':
         return `Current HEAD: ${node.message}`
       case 'tip':
-        return `Branch tip ${targets.get(node.hash)?.label}: ${node.message}`
+        return `Branch tip ${defaultTarget(node.hash)?.[1].label}: ${node.message}`
       default:
         return `Commit ${node.hash.slice(0, 7)}: ${node.message}`
     }
@@ -342,20 +354,13 @@ export function DAGGraph() {
       branch: currentBranch,
       onReset: resetTargets.has(hash)
         ? () => setResetTarget({ hash: node.hash, message: node.message })
-        : undefined
+        : undefined,
+      targets: targets.get(hash),
+      switchingRef: checkingOut?.hash === hash ? checkingOut.ref : undefined,
+      onSwitch: (ref: string) => switchTo(node, ref)
     }
 
-    if (kind !== 'tip') return <CommitCard key={hash} {...shared} kind={kind} />
-    return (
-      <CommitCard
-        key={hash}
-        {...shared}
-        kind="tip"
-        action={`Switch to ${targets.get(node.hash)?.label}`}
-        busy={checkingOut === node.hash}
-        onSwitch={() => switchTo(node)}
-      />
-    )
+    return <CommitCard key={hash} {...shared} kind={kind} />
   }
   const visibleCardHash = cardHash ?? lastCardHash
 
@@ -470,9 +475,9 @@ export function DAGGraph() {
           })}
 
           {layout.nodes.map((node) => {
-            const isTip = !node.isHead && Boolean(targets.get(node.hash))
+            const isTip = !node.isHead && Boolean(defaultTarget(node.hash))
             const hovered = hoveredHash === node.hash
-            const busy = checkingOut === node.hash
+            const busy = checkingOut?.hash === node.hash
             const cx = centerX(node)
             const cy = centerY(node)
 

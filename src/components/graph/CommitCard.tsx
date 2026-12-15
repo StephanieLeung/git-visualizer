@@ -1,6 +1,6 @@
 import { GitBranchIcon, GitCommitIcon, HistoryIcon } from '@primer/octicons-react'
 import type { KeyboardEvent, MouseEvent, Ref } from 'react'
-import type { GitRef } from '../../services/gitHistory'
+import type { CheckoutTarget, GitRef } from '../../services/gitHistory'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
 import { cn } from '../ui/utils'
@@ -44,10 +44,12 @@ interface CommitCardProps {
   // The card has closed and is fading out: drawn but inert; onClosed fires when the fade ends
   closing?: boolean
   onClosed?: () => void
-  // Tip only: the switch button's label, whether that checkout is running, and running it
-  action?: string
-  busy?: boolean
-  onSwitch?: () => void
+  // The branches this commit's pills switch to, best first (see checkoutTargets); a tip card's
+  // Switch button checks out the first
+  targets?: Map<string, CheckoutTarget>
+  // The pill (GitRef.name) whose checkout is running, if any
+  switchingRef?: string
+  onSwitch?: (ref: string) => void
   // The current branch: HEAD's commit button names it, and Reset moves it
   branch?: string
   // Commits in the current branch's history (not HEAD): opens the reset dialog
@@ -83,13 +85,16 @@ export function CommitCard({
   onDone,
   closing = false,
   onClosed,
-  action,
-  busy = false,
+  targets,
+  switchingRef,
   onSwitch,
   branch,
   onReset
 }: CommitCardProps) {
   const isHead = kind === 'head'
+  const busy = switchingRef !== undefined
+  // What the Switch button checks out: [pill name, target]
+  const [primary] = targets ?? []
   // Local branches here that have no commits of their own yet (see services/gitHistory.ts)
   const newBranches = refs.filter((ref) => ref.isNew).map((ref) => ref.name)
 
@@ -125,7 +130,14 @@ export function CommitCard({
           </span>
         </div>
 
-        <RefLabels refs={refs} detached={detached} className="mt-2 flex-wrap" />
+        <RefLabels
+          refs={refs}
+          detached={detached}
+          targets={targets}
+          switchingRef={switchingRef}
+          onSwitch={onSwitch}
+          className="mt-2 flex-wrap"
+        />
         {newBranches.length > 0 && (
           <p className="mt-2 text-[11px] text-fg-muted">
             No commits on {newBranches.join(', ')} yet
@@ -138,16 +150,22 @@ export function CommitCard({
 
         {!isHead && (
           <div className="mt-3 space-y-2">
-            {kind === 'tip' && (
+            {kind === 'tip' && primary && (
               <Button
                 variant="primary"
                 size="sm"
                 className="w-full min-w-0"
                 disabled={busy}
-                onClick={onSwitch}
+                onClick={() => onSwitch?.(primary[0])}
               >
-                {busy ? <Spinner className="size-3" /> : <GitBranchIcon size={16} />}
-                <span className="truncate">{busy ? 'Checking out…' : action}</span>
+                {switchingRef === primary[0] ? (
+                  <Spinner className="size-3" />
+                ) : (
+                  <GitBranchIcon size={16} />
+                )}
+                <span className="truncate">
+                  {switchingRef === primary[0] ? 'Checking out…' : `Switch to ${primary[1].label}`}
+                </span>
               </Button>
             )}
             {onReset && (
