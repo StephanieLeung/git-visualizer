@@ -101,14 +101,15 @@ function addDecoration(commit: Commit, decoration: string) {
 }
 
 // Branch to switch to when this commit is clicked: a local branch that isn't checked out yet,
-// otherwise a remote branch (tracked as a new local branch, or detached if the name is taken)
+// otherwise a remote branch with no local branch of its name yet, tracked as a new local branch.
+// A remote branch whose name is taken isn't offered: checking it out would detach HEAD.
 export function checkoutTarget(commit: Commit, localBranches: Set<string>): CheckoutTarget | null {
   const local = commit.refs.find((r) => r.kind === 'local' && !r.isCurrent)
   if (local) return { label: local.name, args: ['checkout', local.name] }
 
-  const remote = commit.refs.find((r) => r.kind === 'remote')
+  const remote = commit.refs.find(
+    (r) => r.kind === 'remote' && r.branch && !localBranches.has(r.branch)
+  )
   if (!remote?.branch) return null
-  return localBranches.has(remote.branch)
-    ? { label: `${remote.name} (detached)`, args: ['checkout', remote.name] }
-    : { label: remote.branch, args: ['checkout', '--track', remote.name] }
+  return { label: remote.branch, args: ['checkout', '--track', remote.name] }
 }
