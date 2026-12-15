@@ -116,7 +116,7 @@ export function registerIpcHandlers(): void {
     const [status, log, porcelain, showRef, symbolicRef] = await Promise.all([
       read(['status']),
       read(['log', '-5', '--pretty=format:%h|%p|%an|%ar|%s']),
-      read(['status', '--porcelain']),
+      read(['status', '--porcelain', '--untracked-files=all']),
       read(['show-ref', '--head']),
       read(['symbolic-ref', '-q', 'HEAD'])
     ])
@@ -126,7 +126,7 @@ export function registerIpcHandlers(): void {
       repoPath: repo,
       status: status.error ? 'error' : status.stdout,
       logs: log.error ? '' : log.stdout,
-      hasChanges: !porcelain.error && porcelain.stdout.trim().length > 0,
+      changedFiles: porcelain.error ? 0 : porcelain.stdout.split('\n').filter(Boolean).length,
       hasStash: /^\S+ refs\/stash$/m.test(refs),
       refsKey: `${refs}\n${symbolicRef.stdout.trim()}`
     }

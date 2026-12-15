@@ -51,8 +51,9 @@ export interface GitSnapshot {
   status: string
   // Last 5 commits as "<hash>|<parents>|<author>|<when>|<subject>" lines
   logs: string
-  // Staged, unstaged or untracked changes
-  hasChanges: boolean
+  // Files with staged, unstaged or untracked changes; each file in a new folder counts, since
+  // `add -A` commits them all
+  changedFiles: number
   hasStash: boolean
   // Changes whenever any ref moves or HEAD switches branch
   refsKey: string

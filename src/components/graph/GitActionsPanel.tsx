@@ -18,7 +18,7 @@ interface GitActionsPanelProps {
 // The git actions for HEAD: a commit box, then push, pull, stash and unstash. Shown in HEAD's
 // card (which LittleMan's button also opens).
 export function GitActionsPanel({ branch, onDone, inputId }: GitActionsPanelProps) {
-  const { hasChanges, hasStash } = useGit()
+  const { changedFiles, hasChanges, hasStash } = useGit()
   const actions = useGitActions()
   const [commitMessage, setCommitMessage] = useState('')
   const [committing, setCommitting] = useState(false)
@@ -56,7 +56,12 @@ export function GitActionsPanel({ branch, onDone, inputId }: GitActionsPanelProp
           onChange={(e) => setCommitMessage(e.target.value)}
           placeholder="Summary (required)"
         />
-        {!hasChanges && <p className="mt-1.5 text-[11px] text-fg-muted">No changes to commit</p>}
+        {/* Always shown, so the Commit button doesn't move when changes come and go */}
+        <p className="mt-1.5 text-[11px] text-fg-muted">
+          {hasChanges
+            ? `${changedFiles} ${changedFiles === 1 ? 'file' : 'files'} changed`
+            : 'No changes to commit'}
+        </p>
         <Button
           type="submit"
           variant="primary"
