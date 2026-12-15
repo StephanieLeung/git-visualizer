@@ -34,6 +34,16 @@ export interface GitRunResult {
   stderr: string
 }
 
+// What resetting the current branch to a commit would take off it (git:resetInfo)
+export interface ResetInfo {
+  // Commits after that one on the branch
+  commits: number
+  // How many of those the upstream already has; a plain push fails after resetting them away
+  pushed: number
+  // e.g. "origin/main", or null if the branch has no upstream
+  upstream: string | null
+}
+
 // Polled repo state (git:snapshot)
 export interface GitSnapshot {
   repoPath: string
@@ -41,8 +51,9 @@ export interface GitSnapshot {
   status: string
   // Last 5 commits as "<hash>|<parents>|<author>|<when>|<subject>" lines
   logs: string
-  // Staged, unstaged or untracked changes
-  hasChanges: boolean
+  // Files with staged, unstaged or untracked changes; each file in a new folder counts, since
+  // `add -A` commits them all
+  changedFiles: number
   hasStash: boolean
   // Changes whenever any ref moves or HEAD switches branch
   refsKey: string

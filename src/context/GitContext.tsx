@@ -20,6 +20,8 @@ interface GitContextType {
   ready: boolean
   status: string
   logs: string
+  // Files with uncommitted changes (see GitSnapshot), and whether there are any
+  changedFiles: number
   hasChanges: boolean
   hasStash: boolean
   // Changes whenever any ref moves or HEAD switches branch
@@ -95,10 +97,11 @@ export function GitProvider({ children }: { children: ReactNode }) {
     []
   )
 
+  const changedFiles = snapshot?.changedFiles ?? 0
   const characterState: CharacterState =
     animationState !== 'none'
       ? 'working'
-      : snapshot?.hasChanges
+      : changedFiles > 0
         ? 'dirty'
         : snapshot?.hasStash
           ? 'stashed'
@@ -109,7 +112,8 @@ export function GitProvider({ children }: { children: ReactNode }) {
       ready: snapshot !== null,
       status: snapshot?.status ?? '',
       logs: snapshot?.logs ?? '',
-      hasChanges: snapshot?.hasChanges ?? false,
+      changedFiles,
+      hasChanges: changedFiles > 0,
       hasStash: snapshot?.hasStash ?? false,
       refsKey: snapshot?.refsKey ?? '',
       error,
@@ -118,7 +122,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
       refetchGit,
       withAnimation
     }),
-    [snapshot, error, characterState, animationState, refetchGit, withAnimation]
+    [snapshot, changedFiles, error, characterState, animationState, refetchGit, withAnimation]
   )
 
   return <GitContext.Provider value={value}>{children}</GitContext.Provider>

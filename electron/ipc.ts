@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import {
   getRepoPath,
@@ -7,9 +7,11 @@ import {
   requireRepo,
   setRepoPath,
   type GitRunResult,
-  type GitSnapshot
+  type GitSnapshot,
+  type ResetInfo
 } from './git'
 import { addRecentRepo, listRecentRepos, removeRecentRepo } from './recentRepos'
+import { getThemePreference, isThemePreference, setThemePreference } from './settings'
 
 // One commit per line; \x1f can't appear in hashes, ref names or subjects
 const HISTORY_FORMAT = ['%H', '%P', '%D', '%s'].join('%x1f')
@@ -41,6 +43,57 @@ export function registerIpcHandlers(): void {
     return log.stdout
   })
 
+  // Local branches with no commits of their own yet: still on the commit they were created at.
+  // That means a reflog holding only its "branch: Created from …" entry and no upstream (a branch
+  // checked out from a remote one starts with the remote's commits)
+  ipcMain.handle('git:newBranches', async (): Promise<string[]> => {
+    requireRepo()
+    const heads = await git([
+      'for-each-ref',
+      '--format=%(refname:short)%00%(upstream)',
+      'refs/heads'
+    ])
+    if (heads.error) return []
+
+    const candidates = heads.stdout
+      .split('\n')
+      .map((line) => line.split('\0'))
+      .filter(([name, upstream]) => name && !upstream)
+      .map(([name]) => name)
+
+    const fresh = await Promise.all(
+      candidates.map(async (name) => {
+        const reflog = await git(['reflog', 'show', '--format=%gs', `refs/heads/${name}`])
+        const entries = reflog.stdout.split('\n').filter(Boolean)
+        const created = entries.length === 1 && entries[0].startsWith('branch: Created from')
+        return !reflog.error && created ? name : null
+      })
+    )
+    return fresh.filter((name): name is string => name !== null)
+  })
+
+  // What resetting the current branch to `hash` would remove, for the reset dialog's summary.
+  // Pushed commits are those at or below where HEAD and its upstream meet.
+  ipcMain.handle('git:resetInfo', async (_event, hash: unknown): Promise<ResetInfo> => {
+    if (typeof hash !== 'string' || !/^[0-9a-f]{7,40}$/i.test(hash)) {
+      throw new Error('git:resetInfo expects a commit hash')
+    }
+    requireRepo()
+    const count = async (range: string) => {
+      const result = await git(['rev-list', '--count', range])
+      return result.error ? 0 : Number(result.stdout.trim()) || 0
+    }
+
+    const upstream = await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'])
+    const mergeBase = upstream.error ? null : await git(['merge-base', 'HEAD', '@{upstream}'])
+    return {
+      commits: await count(`${hash}..HEAD`),
+      pushed:
+        mergeBase && !mergeBase.error ? await count(`${hash}..${mergeBase.stdout.trim()}`) : 0,
+      upstream: upstream.error ? null : upstream.stdout.trim()
+    }
+  })
+
   // Runs `git <args>` for a user action and reports whether it succeeded
   ipcMain.handle('git:run', async (_event, args: unknown): Promise<GitRunResult> => {
     if (!Array.isArray(args) || !args.every((arg) => typeof arg === 'string')) {
@@ -63,7 +116,7 @@ export function registerIpcHandlers(): void {
     const [status, log, porcelain, showRef, symbolicRef] = await Promise.all([
       read(['status']),
       read(['log', '-5', '--pretty=format:%h|%p|%an|%ar|%s']),
-      read(['status', '--porcelain']),
+      read(['status', '--porcelain', '--untracked-files=all']),
       read(['show-ref', '--head']),
       read(['symbolic-ref', '-q', 'HEAD'])
     ])
@@ -73,7 +126,7 @@ export function registerIpcHandlers(): void {
       repoPath: repo,
       status: status.error ? 'error' : status.stdout,
       logs: log.error ? '' : log.stdout,
-      hasChanges: !porcelain.error && porcelain.stdout.trim().length > 0,
+      changedFiles: porcelain.error ? 0 : porcelain.stdout.split('\n').filter(Boolean).length,
       hasStash: /^\S+ refs\/stash$/m.test(refs),
       refsKey: `${refs}\n${symbolicRef.stdout.trim()}`
     }
@@ -125,6 +178,16 @@ export function registerIpcHandlers(): void {
     requireRepo()
     const error = await shell.openPath(getRepoPath())
     if (error) dialog.showErrorBox("Couldn't open the folder", error)
+  })
+
+  ipcMain.handle('theme:get', () => getThemePreference())
+
+  // Applies and saves the theme. nativeTheme switches the renderer's prefers-color-scheme, which
+  // the CSS theme tokens follow.
+  ipcMain.handle('theme:set', (_event, theme: unknown) => {
+    if (!isThemePreference(theme)) throw new Error(`Unknown theme: ${String(theme)}`)
+    nativeTheme.themeSource = theme
+    setThemePreference(theme)
   })
 
   ipcMain.handle('window:minimize', (event) => {

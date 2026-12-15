@@ -8,6 +8,8 @@ export interface GitRef {
   branch?: string
   // The branch HEAD is currently on
   isCurrent?: boolean
+  // Local branch with no commits of its own yet (see git:newBranches in electron/ipc.ts)
+  isNew?: boolean
 }
 
 // One commit from the git:history channel (see electron/ipc.ts)
@@ -20,18 +22,28 @@ export interface Commit {
   message: string
 }
 
-// How clicking a commit checks it out
+// How switching to a branch checks it out
 export interface CheckoutTarget {
+  // The branch you end up on, for "Switch to <label>"
   label: string
   args: string[]
 }
 
 const FIELD_SEPARATOR = '\x1f'
 
-// Loads the commit graph; resolves to [] (and logs) on failure
+// Loads the commit graph, marking just-created branches; resolves to [] (and logs) on failure
 export async function fetchCommits(): Promise<Commit[]> {
   try {
-    return parseCommits(await window.API.git.history())
+    const [output, newBranches] = await Promise.all([
+      window.API.git.history(),
+      window.API.git.newBranches()
+    ])
+    const isNew = new Set(newBranches)
+    const commits = parseCommits(output)
+    for (const ref of commits.flatMap((c) => c.refs)) {
+      if (ref.kind === 'local' && isNew.has(ref.name)) ref.isNew = true
+    }
+    return commits
   } catch (err) {
     console.error('Error fetching commits:', err)
     return []
@@ -89,15 +101,24 @@ function addDecoration(commit: Commit, decoration: string) {
   }
 }
 
-// Branch to switch to when this commit is clicked: a local branch that isn't checked out yet,
-// otherwise a remote branch (tracked as a new local branch, or detached if the name is taken)
-export function checkoutTarget(commit: Commit, localBranches: Set<string>): CheckoutTarget | null {
-  const local = commit.refs.find((r) => r.kind === 'local' && !r.isCurrent)
-  if (local) return { label: local.name, args: ['checkout', local.name] }
-
-  const remote = commit.refs.find((r) => r.kind === 'remote')
-  if (!remote?.branch) return null
-  return localBranches.has(remote.branch)
-    ? { label: `${remote.name} (detached)`, args: ['checkout', remote.name] }
-    : { label: remote.branch, args: ['checkout', '--track', remote.name] }
+// The branches on this commit you can switch to, keyed by their pill's name (GitRef.name), best
+// first: local branches other than the current one (those with commits of their own before
+// just-created ones), then remote branches with no local branch of their name yet, tracked as a
+// new local branch. A remote branch whose name is taken isn't offered: checking it out would
+// detach HEAD. The first is what a tip card's Switch button and a double-click on its row check out.
+export function checkoutTargets(
+  commit: Commit,
+  localBranches: Set<string>
+): Map<string, CheckoutTarget> {
+  const targets = new Map<string, CheckoutTarget>()
+  const locals = commit.refs.filter((r) => r.kind === 'local' && !r.isCurrent)
+  for (const ref of [...locals.filter((r) => !r.isNew), ...locals.filter((r) => r.isNew)]) {
+    targets.set(ref.name, { label: ref.name, args: ['checkout', ref.name] })
+  }
+  for (const ref of commit.refs) {
+    if (ref.kind === 'remote' && ref.branch && !localBranches.has(ref.branch)) {
+      targets.set(ref.name, { label: ref.branch, args: ['checkout', '--track', ref.name] })
+    }
+  }
+  return targets
 }

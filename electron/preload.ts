@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { GitRunResult, GitSnapshot } from './git'
+import type { GitRunResult, GitSnapshot, ResetInfo } from './git'
 import type { RecentRepo } from './recentRepos'
+import type { ThemePreference } from './settings'
 
 // Typed bridge exposed to the renderer as `window.API`; each method maps 1:1 to a channel in ipc.ts
 const api = {
@@ -9,6 +10,10 @@ const api = {
     run: (args: string[]): Promise<GitRunResult> => ipcRenderer.invoke('git:run', args),
     // Raw commit graph output (parsed by src/services/gitHistory.ts)
     history: (): Promise<string> => ipcRenderer.invoke('git:history'),
+    // Local branches with no commits of their own yet (just created, still at their start commit)
+    newBranches: (): Promise<string[]> => ipcRenderer.invoke('git:newBranches'),
+    // How many commits resetting the current branch to `hash` removes, and how many are pushed
+    resetInfo: (hash: string): Promise<ResetInfo> => ipcRenderer.invoke('git:resetInfo', hash),
     // Status, recent log, dirty/stash flags and a key that changes whenever refs move
     snapshot: (): Promise<GitSnapshot> => ipcRenderer.invoke('git:snapshot')
   },
@@ -28,6 +33,12 @@ const api = {
     vscode: (): Promise<void> => ipcRenderer.invoke('open:vscode'),
     // Opens the current repository's folder in the system file manager
     folder: (): Promise<void> => ipcRenderer.invoke('open:folder')
+  },
+  theme: {
+    // Saved theme preference ('system' unless the user picked one)
+    get: (): Promise<ThemePreference> => ipcRenderer.invoke('theme:get'),
+    // Switches the app to this theme and saves it
+    set: (theme: ThemePreference): Promise<void> => ipcRenderer.invoke('theme:set', theme)
   },
   // 'win32', 'darwin', 'linux', ...
   platform: process.platform,
