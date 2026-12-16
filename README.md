@@ -55,7 +55,6 @@ repository.
 | `npm run typecheck` | Type-check the renderer and Electron code                                   |
 | `npm run lint`      | Lint with ESLint (fails on any warning)                                     |
 | `npm run format`    | Format everything with Prettier                                             |
-| `npm run preview`   | Preview the built renderer in a browser (no Electron APIs)                  |
 
 ## Building installers
 

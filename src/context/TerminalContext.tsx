@@ -45,7 +45,7 @@ interface TerminalContextType {
 const TerminalContext = createContext<TerminalContextType | undefined>(undefined)
 
 // Display form of a command; arguments with spaces or quotes are shown quoted
-export function formatCommand(args: string[]): string {
+function formatCommand(args: string[]): string {
   return [
     'git',
     ...args.map((arg) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : JSON.stringify(arg)))
