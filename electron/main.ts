@@ -34,9 +34,10 @@ function createWindow() {
     backgroundColor: windowBackground(),
     // Frameless: the renderer draws its own title bar (src/components/TitleBar.tsx)
     frame: false,
+    // The renderer reaches git only through the preload's window.API, so it gets no Node access
+    // and runs sandboxed (Electron's defaults)
     webPreferences: {
-      preload: path.join(__dirname, 'preload.mjs'),
-      nodeIntegration: true
+      preload: path.join(__dirname, 'preload.mjs')
     }
   })
 
