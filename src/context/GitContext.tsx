@@ -13,7 +13,7 @@ import { usePath } from './PathContext'
 
 // LittleMan's mood: 'dirty' = uncommitted changes, 'stashed' = clean tree but a stash exists
 export type CharacterState = 'idle' | 'working' | 'dirty' | 'stashed'
-export type AnimationState = 'none' | 'pulling' | 'pushing'
+type AnimationState = 'none' | 'pulling' | 'pushing'
 
 interface GitContextType {
   // False until the first snapshot of the open repo arrives
@@ -26,9 +26,7 @@ interface GitContextType {
   hasStash: boolean
   // Changes whenever any ref moves or HEAD switches branch
   refsKey: string
-  error: string | null
   characterState: CharacterState
-  animationState: AnimationState
   refetchGit: () => Promise<void>
   // Plays the pull/push animation while `task` runs
   withAnimation: <T>(type: 'pulling' | 'pushing', task: () => Promise<T>) => Promise<T>
@@ -48,7 +46,6 @@ function sameSnapshot(a: GitSnapshot, b: GitSnapshot): boolean {
 export function GitProvider({ children }: { children: ReactNode }) {
   const { path } = usePath()
   const [snapshot, setSnapshot] = useState<GitSnapshot | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [animationState, setAnimationState] = useState<AnimationState>('none')
   const pathRef = useRef(path)
   // Responses can arrive out of order; only the newest request may update state
@@ -62,10 +59,8 @@ export function GitProvider({ children }: { children: ReactNode }) {
       if (seq < appliedSeq.current || next.repoPath !== pathRef.current) return
       appliedSeq.current = seq
       setSnapshot((prev) => (prev && sameSnapshot(prev, next) ? prev : next))
-      setError(null)
-    } catch (err) {
-      if (seq < appliedSeq.current) return
-      setError((err instanceof Error && err.message) || 'Failed to fetch git data')
+    } catch {
+      // Keep showing the last snapshot; the next poll tries again
     }
   }, [])
 
@@ -116,13 +111,11 @@ export function GitProvider({ children }: { children: ReactNode }) {
       hasChanges: changedFiles > 0,
       hasStash: snapshot?.hasStash ?? false,
       refsKey: snapshot?.refsKey ?? '',
-      error,
       characterState,
-      animationState,
       refetchGit,
       withAnimation
     }),
-    [snapshot, changedFiles, error, characterState, animationState, refetchGit, withAnimation]
+    [snapshot, changedFiles, characterState, refetchGit, withAnimation]
   )
 
   return <GitContext.Provider value={value}>{children}</GitContext.Provider>

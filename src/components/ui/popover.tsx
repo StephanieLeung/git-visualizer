@@ -1,5 +1,3 @@
-'use client'
-
 import * as React from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 
@@ -40,16 +38,8 @@ const PopoverContent = React.forwardRef<
   )
 })
 
-const PopoverAnchor = React.forwardRef<
-  React.ElementRef<typeof PopoverPrimitive.Anchor>,
-  React.ComponentProps<typeof PopoverPrimitive.Anchor>
->(({ ...props }, ref) => {
-  return <PopoverPrimitive.Anchor ref={ref} data-slot="popover-anchor" {...props} />
-})
-
 Popover.displayName = 'Popover'
 PopoverTrigger.displayName = 'PopoverTrigger'
 PopoverContent.displayName = 'PopoverContent'
-PopoverAnchor.displayName = 'PopoverAnchor'
 
-export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor }
+export { Popover, PopoverTrigger, PopoverContent }

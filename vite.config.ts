@@ -17,10 +17,7 @@ export default defineConfig({
       preload: {
         // Preload scripts may contain web assets, so use rollupOptions.input instead of lib.entry
         input: path.join(__dirname, 'electron/preload.ts')
-      },
-      // Polyfills Electron/Node APIs in the renderer; disabled under test, see
-      // https://github.com/electron-vite/vite-plugin-electron-renderer/issues/78#issuecomment-2053600808
-      renderer: process.env.NODE_ENV === 'test' ? undefined : {}
+      }
     })
   ]
 })

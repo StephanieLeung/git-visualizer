@@ -13,7 +13,6 @@ export function getRepoPath(): string {
 
 export function setRepoPath(path: string): void {
   repoPath = path
-  console.log(`repoPath set to ${repoPath}`)
 }
 
 // Throws unless the renderer has selected a repository

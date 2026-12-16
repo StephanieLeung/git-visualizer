@@ -51,7 +51,7 @@ export async function fetchCommits(): Promise<Commit[]> {
 }
 
 // Parses "<hash>\x1f<parents>\x1f<decorations>\x1f<subject>" lines (decorations from --decorate=full)
-export function parseCommits(output: string): Commit[] {
+function parseCommits(output: string): Commit[] {
   return output
     .split('\n')
     .filter((line) => line.trim())
