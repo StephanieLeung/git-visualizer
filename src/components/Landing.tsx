@@ -1,5 +1,5 @@
 import { FileDirectoryIcon } from '@primer/octicons-react'
-import littleman from '../assets/lilman.svg'
+import littleman from '../assets/littleman-cheer.png'
 import { useRepositoryPicker } from '../hooks/useRepositoryPicker'
 import { RecentRepoList } from './RecentRepoList'
 import { Button } from './ui/button'
@@ -14,7 +14,7 @@ export function Landing() {
     <div className="flex h-full overflow-auto bg-canvas p-8">
       <div className="m-auto grid w-full max-w-[880px] items-start gap-10 md:grid-cols-2">
         <section className="text-left">
-          <img src={littleman} alt="" className="mb-6 h-16 w-auto" />
+          <img src={littleman} alt="" draggable={false} className="mb-6 h-20 w-auto" />
           <h1 className="text-[28px] leading-tight font-normal text-fg">
             Welcome to Git Visualizer
           </h1>

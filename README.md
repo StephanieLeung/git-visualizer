@@ -16,9 +16,9 @@ it. It sits somewhere between GitHub Desktop and VS Code's Git Graph. It started
 - **Switch branches from the graph.** Hover a branch tip to preview it, then double-click it or
   press **Switch**. Clicking a branch's name in a card switches to it too.
 - **Meet LittleMan.** The character standing on `HEAD` holds the commit box and the push, pull,
-  stash and unstash buttons. He also acts out what's happening: he pulls a rope during push and
-  pull, holds a box while you have uncommitted changes, and carries luggage when something is
-  stashed.
+  stash and unstash buttons. He also acts out what's happening: he cheers and hops during push
+  and pull, holds a gift box while you have uncommitted changes, and carries a suitcase when
+  something is stashed.
 - **Branch and reset.** Start a new branch from any commit. Reset the current branch to an earlier
   commit, keeping or discarding the changes, after a confirmation that shows the exact git command.
 - **See what git did.** The status bar shows every command the app runs and how it went, and a

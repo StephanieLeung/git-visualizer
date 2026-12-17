@@ -4,6 +4,10 @@
   "appId": "com.gitvisualizer.app",
   "asar": true,
   "productName": "Git Visualizer",
+  "toolsets": {
+    // NSIS 3.12 instead of the default 3.0.4.1 (2018), whose installers crash on recent Windows builds
+    "nsis": "1.2.1"
+  },
   "directories": {
     "output": "release/${version}"
   },

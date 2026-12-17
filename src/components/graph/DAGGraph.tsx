@@ -33,8 +33,11 @@ const LABEL_GAP = 16
 // Narrowest the text column gets before the canvas scrolls sideways (room for the hover card);
 // wider windows give it the rest, and long messages truncate
 const MIN_TEXT_WIDTH = CARD_WIDTH + 16
-// Space between LittleMan and the HEAD node
-const LITTLEMAN_GAP = 14
+// Clear space on each side of LittleMan's kebab button: from his art (see LittleMan.tsx) and from
+// HEAD's ring or, when HEAD is on another lane, lane 0's line
+const LITTLEMAN_GAP = 12
+// How far HEAD's ring reaches from its centre: r 11 plus half its 2px stroke
+const HEAD_RING_REACH = 12
 // The card tucks this far up into its row, so the pointer can move from a row into its card
 const CARD_OVERLAP = 6
 
@@ -255,9 +258,11 @@ export function DAGGraph() {
   const svgWidth = GRAPH_LEFT + lanesWidth
 
   // LittleMan stands in the gutter on HEAD's row, just left of lane 0, so he never covers a lane;
-  // after a checkout he walks up or down the gutter to the new HEAD row
+  // after a checkout he walks up or down the gutter to the new HEAD row. His kebab button sits
+  // centred between him and whatever is on lane 0 there: HEAD's ring, or else a 2px line.
   const head = layout.nodes.find((n) => n.isHead)
-  const spriteLeft = GRAPH_LEFT + LANE_WIDTH / 2 - LITTLEMAN_WIDTH - LITTLEMAN_GAP
+  const laneZeroReach = head?.lane === 0 ? HEAD_RING_REACH : 1
+  const spriteLeft = GRAPH_LEFT + LANE_WIDTH / 2 - laneZeroReach - LITTLEMAN_GAP - LITTLEMAN_WIDTH
   const spriteTop = head ? GRAPH_TOP + centerY(head) - LITTLEMAN_HEIGHT / 2 : 0
   const currentBranch = head?.refs.find((r) => r.isCurrent)?.name
 
