@@ -33,8 +33,8 @@ interface GitContextType {
 }
 
 const POLL_MS = 5000
-// One loop of assets/pull.gif, so short commands still show the whole animation
-const MIN_ANIMATION_MS = 1700
+// Two of LittleMan's hops (--animate-hop in index.css), so short commands still show whole hops
+const MIN_ANIMATION_MS = 1200
 
 const GitContext = createContext<GitContextType | undefined>(undefined)
 
